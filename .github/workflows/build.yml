@@ -33,8 +33,8 @@ jobs:
         id: ffcache
         uses: actions/cache@v4
         with:
-          path: app/src/main/jniLibs/arm64-v8a/libffmpeg.so
-          key: ffmpeg-arm64-${{ hashFiles('scripts/build-ffmpeg-android.sh') }}
+          path: app/src/main/jniLibs
+          key: ffmpeg-both-${{ hashFiles('scripts/build-ffmpeg-android.sh') }}
       - name: Build FFmpeg for Android (first time only, about 10 minutes)
         id: ffbuild
         if: steps.ffcache.outputs.cache-hit != 'true'
