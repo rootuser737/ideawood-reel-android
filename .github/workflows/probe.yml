@@ -4,26 +4,12 @@ jobs:
   p:
     runs-on: ubuntu-latest
     steps:
-      - name: Maven search
-        run: |
-          for q in 'a:ffmpeg-kit*' 'ffmpeg-kit' 'ffmpeg-android' 'a:ffmpeg*android*'; do
-            echo "::notice::query $q"
-            curl -s -G "https://search.maven.org/solrsearch/select" --data-urlencode "q=$q" --data-urlencode "rows=25" --data-urlencode "wt=json" \
-             | python3 -c "
-          import json,sys
-          try:
-            d=json.load(sys.stdin)['response']['docs']
-            for x in d: print('::notice::'+x['g']+':'+x['a']+':'+x['latestVersion'])
-          except Exception as e: print('::warning::search failed',e)"
+      - run: |
+          for a in ffmpeg-kit-full-gpl ffmpeg-kit-full ffmpeg-kit-min-gpl; do
+            echo "::notice::$a versions: $(curl -s https://repo1.maven.org/maven2/com/arthenica/$a/maven-metadata.xml | grep -o '<version>[^<]*' | sed 's/<version>//' | tr '\n' ' ')"
           done
-          for u in \
-           https://repo1.maven.org/maven2/com/arthenica/ffmpeg-kit-full/6.0-2/ffmpeg-kit-full-6.0-2.aar \
-           https://repo1.maven.org/maven2/com/arthenica/ffmpeg-kit-full-gpl/6.0-2/ffmpeg-kit-full-gpl-6.0-2.aar \
-           https://repo1.maven.org/maven2/com/arthenica/ffmpeg-kit-min-gpl/6.0-2/ffmpeg-kit-min-gpl-6.0-2.aar ; do
-            echo "::notice::$(curl -s -o /dev/null -w '%{http_code}' -I $u) $u"
-          done
-      - name: GitHub forks with prebuilt releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api -X GET search/repositories -f q='ffmpeg-kit android' -f sort=stars -f per_page=12 --jq '.items[] | "::notice::\(.full_name) stars=\(.stargazers_count) archived=\(.archived)"'
+          for v in 6.0-2 6.0-2.LTS 6.0.LTS; do for a in ffmpeg-kit-full-gpl ffmpeg-kit-full; do
+            u=https://repo1.maven.org/maven2/com/arthenica/$a/$v/$a-$v.aar
+            echo "::notice::HTTP $(curl -s -o /dev/null -w '%{http_code} %{size_download}' -L -r 0-100 $u) $a $v"
+          done; done
+          echo "::notice::smart-exception: $(curl -s -o /dev/null -w '%{http_code}' -I https://repo1.maven.org/maven2/com/arthenica/smart-exception-java9/0.2.1/smart-exception-java9-0.2.1.pom)"
