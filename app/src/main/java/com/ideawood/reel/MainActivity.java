@@ -136,6 +136,9 @@ public class MainActivity extends Activity {
         engineTv = text("Checking video engine...", 12, DIM, false);
         engineTv.setPadding(0, dp(6), 0, 0);
         root.addView(engineTv);
+        Button test = button("Test the video engine", false);
+        test.setOnClickListener(v -> runEngineTest(test));
+        root.addView(test);
 
         LinearLayout c1 = card();
         c1.addView(text("Your Reel API key", 13, CREAM, true));
@@ -269,6 +272,37 @@ public class MainActivity extends Activity {
             if (!credits.isEmpty()) t += "\n\nMedia credits (please keep when posting):\n" + credits;
             resultTv.setText(t);
         }
+    }
+
+    /** Renders a 3 second clip with the audio enhancement chain, to prove the engine works on this phone. */
+    private void runEngineTest(Button btn) {
+        btn.setEnabled(false);
+        engineTv.setText("Testing... (renders a 3 second clip)");
+        engineTv.setTextColor(DIM);
+        new Thread(() -> {
+            long t0 = System.currentTimeMillis();
+            String msg; boolean ok;
+            java.io.File out = new java.io.File(getCacheDir(), "selftest.mp4");
+            try {
+                Ffmpeg.reset();
+                java.util.List<String> a = java.util.Arrays.asList("-f", "lavfi", "-i", "testsrc2=s=320x568:d=3:r=30",
+                        "-f", "lavfi", "-i", "sine=f=200:d=3,volume=0.05",
+                        "-filter_complex", "[1:a]" + Pipeline.voiceChain(-14.0) + "[a]",
+                        "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+                        "-c:a", "aac", "-b:a", "128k", "-t", "3", out.getAbsolutePath());
+                Ffmpeg.run(this, a, null);
+                msg = String.format(java.util.Locale.US, "Engine test passed in %.1f s: H.264 video and audio enhancement work on this phone.",
+                        (System.currentTimeMillis() - t0) / 1000.0);
+                ok = out.length() > 1000;
+                if (!ok) msg = "Engine test produced an empty file.";
+            } catch (Exception e) {
+                ok = false;
+                msg = "Engine test failed: " + e.getMessage();
+            }
+            out.delete();
+            final String m = msg; final boolean good = ok;
+            runOnUiThread(() -> { engineTv.setText(m); engineTv.setTextColor(good ? 0xFF8FD694 : 0xFFFF8A8A); btn.setEnabled(true); });
+        }).start();
     }
 
     private void openVideo(boolean share) {
