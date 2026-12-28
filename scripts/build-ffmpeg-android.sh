@@ -38,7 +38,7 @@ export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
 ./configure --prefix="$PREFIX/ff" --target-os=android --arch="$ARCH" --cpu="$CPU" --enable-cross-compile \
   --cc="$CC" --cxx="$CXX" --ar="$AR" --ranlib="$RANLIB" --strip="$STRIP" --nm="$NM" \
   --sysroot="$TC/sysroot" \
-  --enable-gpl --enable-libx264 --enable-static --disable-shared --enable-pic \
+  --enable-gpl --enable-libx264 --enable-zlib --enable-static --disable-shared --enable-pic \
   --disable-doc --disable-ffplay --disable-ffprobe --disable-network --disable-debug --disable-autodetect \
   --extra-cflags="-I$PREFIX/include -fPIE" --extra-ldflags="-L$PREFIX/lib -pie -Wl,-z,max-page-size=16384" \
   --pkg-config=pkg-config --pkg-config-flags=--static
