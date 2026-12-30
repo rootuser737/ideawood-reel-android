@@ -1,5 +1,11 @@
 package com.ideawood.reel;
 
+import org.json.JSONException;
+import java.net.URLEncoder;
+import java.net.URL;
+import java.net.HttpURLConnection;
+import java.io.InputStreamReader;
+import java.io.BufferedReader;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
@@ -123,6 +129,44 @@ public class Pipeline {
         return null;
     }
 
+    /** Backup music: public-domain (CC0 / PDM) tracks from Openverse. No API key needed. */
+    private String[] openMusic(String query, File destNoExt) throws Cancelled {
+        for (String q : new String[]{query, "ambient"}) {
+            for (String category : new String[]{"&category=music", ""}) {
+                check();
+                HttpURLConnection c = null;
+                try {
+                    c = (HttpURLConnection) new URL("https://api.openverse.org/v1/audio/?license=cc0,pdm&page_size=10"
+                            + category + "&q=" + URLEncoder.encode(q, "UTF-8")).openConnection();
+                    c.setConnectTimeout(20000);
+                    c.setReadTimeout(30000);
+                    c.setRequestProperty("User-Agent", "IdeawoodReelAndroid/1.0");
+                    StringBuilder body = new StringBuilder();
+                    try (BufferedReader in = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                        String line;
+                        while ((line = in.readLine()) != null) body.append(line);
+                    }
+                    JSONArray items = new JSONObject(body.toString()).getJSONArray("results");
+                    for (int i = 0; i < items.length(); i++) {
+                        JSONObject it = items.getJSONObject(i);
+                        long ms = it.optLong("duration", 0);
+                        if (ms < 15000 || ms > 600000) continue;
+                        try {
+                            File f = cloud.download(it.getString("url"), destNoExt);
+                            if (!f.getName().matches(".*\\.(mp3|wav|ogg)$")) continue;
+                            return new String[]{f.getAbsolutePath(), "music",
+                                    "Music: " + it.optString("title", "Untitled") + " by " + it.optString("creator", "unknown") + " (public domain, via Openverse)"};
+                        } catch (Cloud.CloudException ignored) { }
+                    }
+                } catch (IOException | JSONException ignored) {
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+            }
+        }
+        return null;
+    }
+
     // ------------------------------------------------------------------ ffmpeg commands
     private List<String> sceneCmd(File bg, String bgKind, File caption, File narration, double dur, int w, int h, File out) {
         List<String> a = new ArrayList<>();
@@ -181,8 +225,8 @@ public class Pipeline {
         String fc;
         if (music != null) {
             a.addAll(Arrays.asList("-stream_loop", "-1", "-i", music.getAbsolutePath()));
-            fc = voice + ";[1:a]" + STEREO48 + ",volume=0.200,afade=t=out:st=" + f2(Math.max(total - 2.0, 0)) + ":d=2.0[mus];"
-                    + "[vo0]asplit=2[vo][sc];[mus][sc]sidechaincompress=threshold=0.04:ratio=10:attack=20:release=500[duck];"
+            fc = voice + ";[1:a]" + STEREO48 + ",volume=0.350,afade=t=out:st=" + f2(Math.max(total - 2.0, 0)) + ":d=2.0[mus];"
+                    + "[vo0]asplit=2[vo][sc];[mus][sc]sidechaincompress=threshold=0.08:ratio=4:attack=20:release=500[duck];"
                     + "[vo][duck]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[mix];[mix]alimiter=limit=0.95[a]";
         } else {
             fc = voice.replace("[vo0]", "[a]");
@@ -278,9 +322,11 @@ public class Pipeline {
 
             File music = null;
             String mq = plan.optString("musicQuery", "");
-            if (opt.music && !mq.isEmpty()) {
+            if (opt.music) {
+                if (mq.isEmpty()) mq = "ambient";
                 cb.status("Finding background music...");
                 String[] m = fetchMedia(mq, new String[]{"music"}, null, new File(work, "music"));
+                if (m == null || !m[0].matches(".*\\.(mp3|wav|ogg)$")) m = openMusic(mq, new File(work, "music"));
                 if (m != null) { music = new File(m[0]); if (!m[2].isEmpty()) res.credits.add(m[2]); }
                 else res.notes.add("Music skipped: nothing found for this style.");
             }
